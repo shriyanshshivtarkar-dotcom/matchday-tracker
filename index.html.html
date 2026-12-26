@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matchday tracker</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#10241b;--mute:#5b6f65;--line:#d5ded9;--pitch:#14633f;--flag:#ffd23f;color-scheme:light}
+:root[data-theme=dark]{--bg:#111827;--card:#1f2937;--ink:#e5e7eb;--mute:#9ca3af;--line:#374151;color-scheme:dark}
+:root[data-theme=dark] .pill.up{color:#6ee7a8;border-color:#6ee7a8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+header{background:var(--pitch);color:#fff;padding:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{margin:0 auto 0 0;font:800 1.6rem "Arial Narrow",system-ui,sans-serif}
+select,button{font:inherit;padding:6px 10px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;max-width:1000px;margin:auto;padding:16px}
+@media(max-width:700px){main{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:1.05rem;border-bottom:3px solid var(--pitch);padding-bottom:4px}
+.m{display:grid;grid-template-columns:1fr auto 1fr auto;gap:10px;align-items:center;background:var(--card);border-bottom:1px solid var(--line);padding:10px}
+.m div:first-child{text-align:right}.score{font-weight:800;min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.when{grid-column:1/-1;text-align:center;color:var(--mute);font-size:.8rem}
+.live .score{background:var(--flag);color:#10241b;border-radius:3px}
+.star[aria-pressed=true]{background:var(--flag);color:#10241b}
+ol{padding-left:24px}li{padding:3px 0}li b{float:right}p{color:var(--mute)}
+.m{cursor:pointer}.m:focus-visible{outline:2px solid var(--pitch);outline-offset:-2px}
+.pill{display:inline-block;border-radius:99px;padding:1px 10px;font-size:.75rem;font-weight:700;border:1px solid var(--line)}
+.pill.ft{background:var(--ink);color:var(--bg)}.pill.up{color:var(--pitch);border-color:var(--pitch)}.pill.in{background:var(--flag);color:#10241b}
+.panel{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .25s,visibility .25s;background:var(--card)}
+.panel.open{grid-template-rows:1fr;visibility:visible}.panel>div{overflow:hidden}
+.panel ul{list-style:none;margin:0;padding:8px 12px}.panel p{margin:0;padding:8px 12px}
+@media(prefers-reduced-motion:reduce){.panel{transition:none}}
+.tabs{display:flex;gap:4px;border-bottom:3px solid var(--pitch);margin:16px 0 12px}
+.tabs button{border:0;border-radius:4px 4px 0 0;font-weight:700}.tabs button[aria-selected=true]{background:var(--pitch);color:#fff}
+.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--card);font-size:.85rem;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--line)}th:nth-child(2),td:nth-child(2){text-align:left}
+#toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;width:min(320px,calc(100% - 32px));z-index:10}
+.toast{background:var(--pitch);color:#fff;border-left:6px solid var(--flag);border-radius:4px;padding:12px;animation:in .3s ease-out;cursor:pointer}
+@keyframes in{from{transform:translateX(120%)}}@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+.m.flash{background:var(--flag);color:#10241b}.m.flash .when{color:#10241b}.m{transition:background .4s}
+#test{background:transparent;color:#fff;border-color:#ffffff66}
+.pill.test{background:#15803d;color:#fff;border-color:#15803d;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){.pill.test{animation:none}}
+#clear,#reset{border:0;background:none;color:inherit;text-decoration:underline;font-size:.85rem;font-weight:400;margin-left:10px;padding:0}
+</style></head><body>
+<header><h1>Matchday tracker</h1>
+<select id="league" aria-label="League">
+<option value="eng.1">Premier League</option><option value="esp.1">La Liga</option><option value="ita.1">Serie A</option><option value="ger.1">Bundesliga</option><option value="fra.1">Ligue 1</option><option value="ind.1">Indian Super League</option><option value="uefa.champions">Champions League</option>
+</select>
+<button id="notify">Turn on notifications</button>
+<button id="test">Test alert</button>
+<button id="theme" aria-label="Dark mode"></button></header>
+<main>
+<section><div class="tabs" role="tablist"><button role="tab" id="tab-matches" aria-selected="true" aria-controls="pane-matches">Matches</button><button role="tab" id="tab-table" aria-selected="false" aria-controls="pane-table">Standings</button></div>
+<div id="pane-matches" role="tabpanel"><p id="status" role="status">Loading…</p><div id="matches"></div></div>
+<div id="pane-table" role="tabpanel" hidden><p id="table-status" role="status"></p><div class="tablewrap" id="table"></div></div></section>
+<aside><h2>Alerts<button id="clear" aria-label="Clear alerts">Clear</button><button id="reset" aria-label="Reset test scores">Reset</button></h2><p>Star a match to get kick-off, goal and full-time alerts. Keep this tab open.</p><ul id="alerts"></ul>
+<h2>Top scorers</h2><ol id="goals"></ol><h2>Top assists</h2><ol id="assists"></ol></aside>
+</main>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script>
+const $=id=>document.getElementById(id),API='https://site.api.espn.com/apis/site/v2/sports/soccer/';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let followed=new Set(),last={},events=[],run=0;
+try{followed=new Set(JSON.parse(localStorage.getItem('followed'))||[])}catch(e){}
+const ymd=d=>d.toISOString().slice(0,10).replace(/-/g,'');
+async function get(path){const r=await fetch(API+path);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+
+function alertUser(text){
+  const li=document.createElement('li');li.textContent=new Date().toLocaleTimeString([],{timeStyle:'short'})+' '+text;
+  $('alerts').prepend(li);
+  const t=document.createElement('div');t.className='toast';t.textContent=text;t.onclick=()=>t.remove();
+  $('toasts').append(t);setTimeout(()=>t.remove(),8000);
+  try{if(Notification.permission==='granted')new Notification(text)}catch(e){}
+}
+const open=new Set(),details={},sims={};
+function goalsHtml(d){
+  const g=(d.keyEvents||[]).filter(k=>k.scoringPlay&&!k.shootout);
+  if(!g.length)return '<p>No goal details available for this match.</p>';
+  return '<ul>'+g.map(k=>{
+    const [sc,as]=(k.participants||[]).map(x=>x.athlete?.displayName),type=k.type?.text||'';
+    const own=/own/i.test(type),pen=/penalty/i.test(type);
+    return `<li><strong>${esc(k.clock?.displayValue)}</strong> ${esc(sc||'Scorer not listed')}${own?' (own goal)':pen?' (penalty)':''}, ${esc(k.team?.displayName)}${!own&&!pen&&as?'<br>Assist: '+esc(as):''}</li>`;
+  }).join('')+'</ul>';
+}
+function panel(id){return [...document.querySelectorAll('.panel')].find(x=>x.dataset.id===id)}
+async function detail(e){
+  const id=e.id,n=run,set=h=>{details[id]=h;const x=panel(id);if(x&&n===run)x.firstElementChild.innerHTML=h};
+  if(e.status.type.state==='pre')return set('<p>Not started yet.</p>');
+  try{set(goalsHtml(await get(`${$('league').value}/summary?event=${id}`)))}
+  catch(x){set('<p>Couldn’t load goal details. Close and reopen to retry.</p>')}
+}
+function draw(){
+  const focus=document.activeElement?.closest('#matches [data-id]'),fid=focus?.dataset.id,fc=focus?.classList[0];
+  const list=[...events].sort((a,b)=>followed.has(b.id)-followed.has(a.id));
+  $('matches').innerHTML=list.map(e=>{
+    const c=e.competitions[0].competitors,h=c.find(t=>t.homeAway==='home'),a=c.find(t=>t.homeAway==='away'),s=e.status.type;
+    const played=s.state==='in'||s.completed,o=open.has(e.id);
+    const pill=`<span class="pill ${sims[e.id]?'test':s.state==='in'?'in':s.state==='pre'?'up':'ft'}">${esc(s.state==='pre'?'v':s.shortDetail)}</span>`;
+    const when=new Date(e.date).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    return `<div class="m" tabindex="0" role="group" data-id="${esc(e.id)}" aria-expanded="${o}"><div>${esc(h.team.displayName)}</div><div class="score">${played?esc(h.score)+' – '+esc(a.score)+'<br>':''}${pill}</div><div>${esc(a.team.displayName)}</div><button class="star" data-id="${esc(e.id)}" aria-pressed="${followed.has(e.id)}" aria-label="Follow match">★</button><div class="when">${esc(when)}</div></div><div class="panel ${o?'open':''}" data-id="${esc(e.id)}"><div>${details[e.id]||'<p>Loading goals…</p>'}</div></div>`
+  }).join('');
+  if(fid)[...document.querySelectorAll('#matches .'+fc)].find(x=>x.dataset.id===fid)?.focus({preventScroll:true});
+}
+function toggle(id){
+  const o=!open.has(id);o?open.add(id):open.delete(id);
+  const x=panel(id);x.classList.toggle('open',o);x.previousElementSibling.setAttribute('aria-expanded',o);
+  if(o)detail(events.find(e=>e.id===id));
+}
+function check(){
+  for(const e of events){
+    const c=e.competitions[0].competitors,state=e.status.type.state,score=c.map(t=>t.score).join('-'),old=last[e.id];
+    if(old&&followed.has(e.id)){
+      const line=c.map(t=>t.team.displayName+' '+t.score).join(', ');
+      if(old.state==='pre'&&state!=='pre')alertUser('Kick-off: '+e.name);
+      if(old.state!=='pre'&&old.score!==score)alertUser('Score change: '+line);
+      if(old.state!=='post'&&state==='post')alertUser('Finished: '+line);
+    }
+    last[e.id]={state,score};
+  }
+}
+async function matches(){
+  const n=run,from=new Date(Date.now()-2*864e5),to=new Date(Date.now()+10*864e5);
+  try{
+    const base=`${$('league').value}/scoreboard`;
+    let d;
+    try{d=await get(`${base}?dates=${ymd(from)}-${ymd(to)}&limit=100`)}catch(e){}
+    if(!d?.events?.length)d=await get(base);
+    if(n!==run)return;
+    events=d.events||[];check();events.forEach(e=>{if(sims[e.id])applySim(e)});draw();events.filter(e=>open.has(e.id)).forEach(detail);
+    $('status').textContent=events.length?'Updated '+new Date().toLocaleTimeString():'No matches from 2 days ago to 10 days ahead. Try another league.';
+  }catch(e){if(n===run)$('status').textContent=`Couldn’t load matches (${e.message}). Check your connection; retrying in 60 seconds.`}
+}
+async function stats(){
+  const n=run;$('goals').innerHTML=$('assists').innerHTML='';
+  try{
+    const d=await get($('league').value+'/statistics');if(n!==run)return;
+    for(const [id,key] of [['goals','goalsLeaders'],['assists','assistsLeaders']]){
+      const l=d.stats?.find(s=>s.name===key)?.leaders||[];
+      $(id).innerHTML=l.slice(0,8).map(p=>`<li>${esc(p.athlete.displayName)} <b>${esc(p.value)}</b></li>`).join('')||'<p>No data yet.</p>';
+    }
+  }catch(e){if(n===run)$('goals').innerHTML='<p>Player stats couldn’t load for this league.</p>'}
+}
+function load(){run++;events=[];draw();$('status').textContent='Loading…';matches();stats()}
+$('matches').onclick=e=>{
+  const b=e.target.closest('.star');
+  if(!b){const m=e.target.closest('.m');if(m)toggle(m.dataset.id);return}
+  const id=b.dataset.id;followed.has(id)?followed.delete(id):followed.add(id);
+  try{localStorage.setItem('followed',JSON.stringify([...followed]))}catch(x){}draw();
+};
+$('matches').onkeydown=e=>{if(e.target.classList.contains('m')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(e.target.dataset.id)}};
+$('notify').onclick=async()=>{let p='unsupported';try{p=await Notification.requestPermission()}catch(e){}$('notify').textContent=p==='granted'?'Notifications on':'Notifications unavailable'};
+$('league').onchange=load;
+async function standings(){
+  try{
+    const r=await fetch('https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings');if(!r.ok)throw Error('HTTP '+r.status);
+    const rows=(await r.json()).children[0].standings.entries.map(e=>{
+      const v=n=>e.stats.find(x=>x.name===n);
+      return {club:e.team.displayName,cells:['gamesPlayed','wins','ties','losses','pointDifferential','points'].map(n=>v(n)?.displayValue??'–'),rank:v('rank')?.value??99};
+    }).sort((a,b)=>a.rank-b.rank);
+    $('table').innerHTML='<table><thead><tr>'+['Pos','Club','P','W','D','L','GD','Pts'].map(h=>`<th scope="col">${h}</th>`).join('')+'</tr></thead><tbody>'+rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.club)}</td>${x.cells.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
+    $('table-status').textContent='Premier League, updated '+new Date().toLocaleTimeString();
+  }catch(e){$('table-status').textContent=`Couldn’t load the table (${e.message}). Open the Standings tab again to retry.`}
+}
+for(const name of ['matches','table'])$('tab-'+name).onclick=()=>{
+  for(const n of ['matches','table']){$('tab-'+n).setAttribute('aria-selected',n===name);$('pane-'+n).hidden=n!==name}
+  if(name==='table')standings();
+};
+const home=e=>e.competitions[0].competitors.find(t=>t.homeAway==='home');
+function applySim(e){
+  const sim=sims[e.id],h=home(e);
+  sim.original={score:h.score,status:e.status};
+  h.score=String(sim.hs);
+  e.status={...e.status,type:{...e.status.type,state:'in',completed:false,shortDetail:'LIVE'}};
+}
+function restore(e){const o=sims[e.id].original;home(e).score=o.score;e.status=o.status}
+$('reset').onclick=()=>{
+  for(const e of events)if(sims[e.id])restore(e);
+  for(const id in sims)delete sims[id];
+  draw();
+};
+$('test').onclick=()=>{
+  $('tab-matches').click();
+  const e=[...events].sort((a,b)=>followed.has(b.id)-followed.has(a.id))[0];
+  if(!e)return alertUser('Test alert: no matches loaded yet');
+  const c=e.competitions[0].competitors,h=c.find(t=>t.homeAway==='home'),a=c.find(t=>t.homeAway==='away');
+  const sim=sims[e.id];
+  if(sim)restore(e);
+  sims[e.id]={hs:(sim?sim.hs:Number(h.score)||0)+1};applySim(e);draw();
+  alertUser(`Test goal: ${h.team.displayName} ${h.score}, ${a.team.displayName} ${Number(a.score)||0}`);
+  const row=[...document.querySelectorAll('.m')].find(x=>x.dataset.id===e.id);
+  row.classList.add('flash');
+  row.scrollIntoView({block:'nearest'});
+  setTimeout(()=>row.classList.remove('flash'),3000);
+};
+$('clear').onclick=()=>$('alerts').replaceChildren();
+function theme(t){
+  document.documentElement.dataset.theme=t;
+  $('theme').textContent=t==='dark'?'☀️':'🌙';$('theme').setAttribute('aria-pressed',t==='dark');
+}
+let saved;try{saved=localStorage.getItem('theme')}catch(e){}
+theme(saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';theme(t);try{localStorage.setItem('theme',t)}catch(e){}};
+load();setInterval(matches,60000);
+</script></body></html>
